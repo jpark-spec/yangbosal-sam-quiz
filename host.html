@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>진행자 · 양보살 퀴즈 서바이벌</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="host">
+  <div id="login" class="overlay" hidden>
+    <form class="card" id="loginForm">
+      <h1 class="title">진행자 입장</h1>
+      <p class="muted">Firebase에 저장한 진행자 비밀번호를 넣으세요.</p>
+      <input id="hostKey" type="password" placeholder="진행자 비밀번호" autocomplete="off">
+      <button class="primary big" type="submit">입장</button>
+      <p id="loginMsg" class="msg"></p>
+    </form>
+  </div>
+  <header class="hostbar">
+    <h1 class="title">양보살 퀴즈 · 진행자</h1>
+    <span id="phase" class="pill"></span>
+    <span id="stats" class="stats"></span>
+    <span class="spacer"></span>
+    <a id="screenLink" class="btn ghost" target="_blank">큰 화면 열기</a>
+    <a id="playLink" class="btn ghost" target="_blank">참가자 화면</a>
+  </header>
+  <div class="hostgrid">
+    <section class="panel">
+      <h2>채점 기록</h2>
+      <div id="qlist" class="qlist"></div>
+    </section>
+    <section class="panel">
+      <h2>지금 문제</h2>
+      <div id="current"></div>
+    </section>
+    <section class="panel">
+      <div class="panelhead">
+        <h2>참가자</h2>
+        <div id="filters" class="filters"></div>
+      </div>
+      <div id="players" class="plist"></div>
+    </section>
+  </div>
+  <footer class="hostfoot">
+    <label class="check"><input type="checkbox" id="autoClose" checked> 제한 시간이 끝나면 자동 마감</label>
+    <span class="spacer"></span>
+    <button id="toLobby" class="ghost">QR 대기 화면으로</button>
+    <button id="resetKeep" class="ghost">판 초기화 (접속 유지)</button>
+    <button id="resetAll" class="danger">전체 초기화 (접속도 해제)</button>
+  </footer>
+  <script type="module" src="host.js"></script>
+</body>
+</html>

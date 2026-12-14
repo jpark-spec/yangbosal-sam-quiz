@@ -1,0 +1,65 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "secret": {
+      ".read": false,
+      ".write": false
+    },
+    "rosterSecret": {
+      ".read": false,
+      ".write": false
+    },
+    "roster": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "hosts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('secret/hostKey').val()"
+      }
+    },
+    "game": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()"
+    },
+    "claimProof": {
+      "$uid": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.val().length === 16"
+      }
+    },
+    "players": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
+      "$pid": {
+        "uid": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('claims/' + auth.uid).val() === $pid && newData.parent().parent().parent().child('claimProof/' + auth.uid).val() === root.child('rosterSecret/' + $pid).val()"
+        }
+      }
+    },
+    "claims": {
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.isString() && newData.parent().parent().child('players/' + newData.val() + '/uid').val() === auth.uid"
+      }
+    },
+    "answers": {
+      ".read": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
+      "$q": {
+        "$pid": {
+          ".read": "auth != null && root.child('players/' + $pid + '/uid').val() === auth.uid",
+          ".write": "auth != null && !data.exists() && root.child('players/' + $pid + '/uid').val() === auth.uid && root.child('game/phase').val() === 'open' && root.child('game/qKey').val() === $q",
+          ".validate": "newData.hasChildren(['v', 't']) && newData.child('t').val() === now && (newData.child('v').isString() || newData.child('v').isNumber())"
+        }
+      }
+    },
+    "results": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()"
+    }
+  }
+}
