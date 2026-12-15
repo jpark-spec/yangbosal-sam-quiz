@@ -60,6 +60,10 @@
     "results": {
       ".read": true,
       ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()"
+    },
+    "teams": {
+      ".read": "auth != null",
+      ".write": false
     }
   }
 }

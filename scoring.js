@@ -1,10 +1,11 @@
-// 채점과 순위
+// 채점과 팀 순위
 //
-// - 정답이면 그 문제의 배점(기본 1점)을 받습니다.
-// - 주관식(숫자)은 진행자가 찍은 숫자와 똑같아야 정답입니다.
-//   진행자는 참가자 목록에서 한 사람씩 정답을 인정하거나 취소할 수 있어요.
-// - 순위: 점수 높은 순 → 동점이면 주관식 답이 정답에 가까운 순(차이의 합)
-//         → 그래도 같으면 맞힌 문제를 빨리 낸 순(걸린 시간의 합)
+// - 참가자는 각자 답을 냅니다. 팀원 중 한 명이라도 맞히면 그 문제의 배점(기본 1점)이 팀에 들어가요.
+//   같은 팀에서 여러 명이 맞혀도 한 문제에 한 번만 들어갑니다.
+// - 주관식(숫자)은 진행자가 찍은 숫자와 똑같아야 정답이에요. 진행자가 한 사람씩 정답을 인정·취소할 수 있어요.
+// - 팀 순위: 점수 높은 순
+//   → 동점이면 주관식에서 팀원 중 가장 가까운 답의 차이가 작은 팀
+//   → 그래도 같으면 맞힌 문제마다 팀에서 가장 먼저 맞힌 사람의 시간이 짧은 팀
 
 export function isRight(type, v, key) {
   if (v == null || key == null) return false;
@@ -15,41 +16,58 @@ export function isRight(type, v, key) {
   return String(v) === String(key);
 }
 
-// 한 문제의 정답자 목록을 만듭니다. { pid: true }
+// 한 문제의 정답자 목록 { pid: true }
 export function markCorrect(type, answers, key) {
   const out = {};
   for (const [pid, a] of Object.entries(answers || {})) if (isRight(type, a?.v, key)) out[pid] = true;
   return out;
 }
 
-export function scores(players, results) {
+// 이 문제에서 득점한 팀 { tid: true }
+export function scoringTeams(players, result) {
+  const out = {};
+  for (const pid of Object.keys(result?.correct || {})) {
+    const t = players?.[pid]?.team;
+    if (t) out[t] = true;
+  }
+  return out;
+}
+
+export function teamScores(players, results, teams) {
   const s = {};
-  for (const id of Object.keys(players || {})) s[id] = 0;
+  for (const t of Object.keys(teams || {})) s[t] = 0;
   for (const r of Object.values(results || {})) {
-    for (const id of Object.keys(r?.correct || {})) if (id in s) s[id] += Number(r.points) || 1;
+    for (const t of Object.keys(scoringTeams(players, r))) if (t in s) s[t] += Number(r.points) || 1;
   }
   return s;
 }
 
 // answers: { qKey: { pid: {v, t} } } (진행자만 읽을 수 있어요)
-export function ranking(players, results, answers) {
-  const sc = scores(players, results);
-  const rows = Object.entries(players || {}).map(([id, p]) => {
-    let diff = 0; let time = 0; let nCorrect = 0; let numAnswered = 0; let numQs = 0;
+export function teamRanking(players, results, answers, teams) {
+  const sc = teamScores(players, results, teams);
+  const members = {};
+  for (const [pid, p] of Object.entries(players || {})) (members[p.team] ||= []).push(pid);
+  const rows = Object.entries(teams || {}).map(([tid, t]) => {
+    const ms = members[tid] || [];
+    const joined = ms.filter((pid) => players[pid].uid).length;
+    let diff = 0; let time = 0; let numQs = 0;
     for (const [qk, r] of Object.entries(results || {})) {
-      const a = answers?.[qk]?.[id];
+      const ans = answers?.[qk] || {};
       if (r.type === 'num') {
         numQs++;
-        if (a && Number.isFinite(Number(a.v))) { diff += Math.abs(Number(a.v) - Number(r.key)); numAnswered++; } else diff += 1e6;
+        const ds = ms.map((pid) => ans[pid]).filter((a) => a && Number.isFinite(Number(a.v)))
+          .map((a) => Math.abs(Number(a.v) - Number(r.key)));
+        diff += ds.length ? Math.min(...ds) : 1e6;
       }
-      if (r.correct?.[id]) {
-        nCorrect++;
-        if (a?.t && r.openedAt) time += Math.max(0, a.t - r.openedAt);
-      }
+      const ts = ms.filter((pid) => r.correct?.[pid] && ans[pid]?.t && r.openedAt).map((pid) => ans[pid].t - r.openedAt);
+      if (ts.length) time += Math.max(0, Math.min(...ts));
     }
-    return { id, name: p.name, joined: !!p.uid, score: sc[id] || 0, nCorrect, diff: numQs ? diff : 0, time };
-  }).filter((r) => r.joined);
-  rows.sort((a, b) => b.score - a.score || a.diff - b.diff || a.time - b.time || a.name.localeCompare(b.name, 'ko'));
+    return {
+      id: tid, name: t.name, stem: t.stem, el: t.el, order: t.order || 0,
+      score: sc[tid] || 0, joined, size: ms.length, diff: numQs ? diff : 0, time,
+    };
+  }).filter((r) => r.joined > 0);
+  rows.sort((a, b) => b.score - a.score || a.diff - b.diff || a.time - b.time || a.order - b.order);
   let prev = null;
   rows.forEach((r, i) => {
     const same = prev && prev.score === r.score && prev.diff === r.diff && prev.time === r.time;

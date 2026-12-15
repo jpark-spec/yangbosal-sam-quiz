@@ -1,8 +1,8 @@
 // 참가자 폰 화면
 import * as D from './db.js';
-import { hashBirth, normBirth, normName } from './roster.js';
+import { hashBirth, normBirth, normName, EL_COLOR } from './roster.js';
 import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js';
-import { scores } from './scoring.js';
+import { teamScores, scoringTeams } from './scoring.js';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -11,6 +11,7 @@ let game = null;
 let players = {};
 let results = {};
 let roster = null;
+let teams = {};
 let myAns = null;
 let ansPath = null;
 let unsubAns = null;
@@ -49,6 +50,7 @@ async function boot() {
     render();
   });
   D.listen('results', (v) => { results = v || {}; render(); });
+  D.listen('teams', (v) => { teams = v || {}; lastKey = null; render(); });
   setInterval(tick, 400);
 }
 
@@ -62,8 +64,20 @@ function watchAnswer() {
   if (path) unsubAns = D.listen(path, (v) => { myAns = v; render(); });
 }
 
+function myTeam() {
+  return me ? players[me]?.team || null : null;
+}
+
 function myScore() {
-  return me ? (scores(players, results)[me] || 0) : 0;
+  const t = myTeam();
+  return t ? (teamScores(players, results, teams)[t] || 0) : 0;
+}
+
+function teamTag(tid) {
+  const t = teams[tid];
+  if (!t) return null;
+  const [bg, fg] = EL_COLOR[t.el] || ['#444', '#fff'];
+  return h('span', { class: 'chip team', style: `background:${bg};color:${fg};border-color:${bg}` }, `${t.stem} ${t.name}`);
 }
 
 function render(force) {
@@ -152,7 +166,7 @@ async function doLogin() {
 function buildGame(ph, q, res) {
   const top = h('header', { class: 'bar' },
     h('span', { class: 'me' }, players[me]?.name || ''),
-    h('span', { class: 'badge alive' }, `${myScore()}점`),
+    h('span', { class: 'teamscore' }, teamTag(myTeam()), h('span', { class: 'badge alive' }, `팀 ${myScore()}점`)),
   );
   const body = h('main', { class: 'stage' });
 
@@ -243,27 +257,33 @@ function resultView(q, res) {
   const wrap = h('div', { class: 'result' });
   if (!res) return note('정답 공개 중', '', '');
   wrap.append(h('div', { class: 'answer' }, h('span', { class: 'muted' }, '정답'), h('strong', {}, fmtAns(q, res.key))));
-  if (myAns) wrap.append(h('p', { class: 'mine' }, `내 답: ${fmtAns(q, myAns.v)}`));
-  const right = !!res.correct?.[me];
-  if (right) wrap.append(h('div', { class: 'verdict ok' }, `정답! +${res.points || 1}점`));
-  else wrap.append(h('div', { class: 'verdict out' }, myAns ? '아쉽게 틀렸어요' : '답을 내지 못했어요'));
-  wrap.append(h('p', { class: 'muted center' }, `지금까지 ${myScore()}점`));
+  if (myAns) wrap.append(h('p', { class: 'mine' }, `내 답: ${fmtAns(q, myAns.v)} · ${res.correct?.[me] ? '정답' : '오답'}`));
+  else wrap.append(h('p', { class: 'mine' }, '이번 문제는 답을 내지 못했어요.'));
+  const t = myTeam();
+  const hit = t && scoringTeams(players, res)[t];
+  const mates = Object.keys(res.correct || {}).filter((pid) => players[pid]?.team === t).map((pid) => players[pid].name);
+  if (hit) {
+    wrap.append(h('div', { class: 'verdict ok' }, `우리 팀 득점! +${res.points || 1}점`));
+    wrap.append(h('p', { class: 'muted center' }, `맞힌 사람: ${mates.join(', ')}`));
+  } else {
+    wrap.append(h('div', { class: 'verdict out' }, '우리 팀은 이번 문제 0점'));
+  }
+  wrap.append(h('p', { class: 'muted center' }, `우리 팀 지금까지 ${myScore()}점`));
   return wrap;
 }
 
 function boardView(board) {
   const rows = board.rows || [];
-  const mine = rows.find((r) => r.id === me);
+  const t = myTeam();
+  const mine = rows.find((r) => r.id === t);
   const wrap = h('div', { class: 'result' });
-  wrap.append(h('p', { class: 'note-title center' }, board.final ? '최종 순위' : '중간 순위'));
+  wrap.append(h('p', { class: 'note-title center' }, board.final ? '최종 팀 순위' : '중간 팀 순위'));
   if (mine) {
-    wrap.append(h('div', { class: `verdict ${mine.rank <= 3 ? 'win' : 'ok'}` },
-      `${mine.rank}위 · ${mine.score}점`));
-    if (board.final && mine.rank <= 3) wrap.append(h('p', { class: 'center' }, '축하해요! 무대로 나와 주세요'));
+    wrap.append(h('div', { class: `verdict ${mine.rank <= 3 ? 'win' : 'ok'}` }, `우리 ${mine.name} 팀 ${mine.rank}위 · ${mine.score}점`));
+    if (board.final && mine.rank <= 3) wrap.append(h('p', { class: 'center' }, '축하해요! 팀이 함께 무대로 나와 주세요'));
   }
-  wrap.append(h('ol', { class: 'ranklist' }, ...rows.slice(0, 10).map((r) => h('li', { class: r.id === me ? 'me-row' : '' },
-    h('span', { class: 'rk' }, `${r.rank}위`), h('span', { class: 'nm' }, r.name), h('span', { class: 'sc' }, `${r.score}점`)))));
-  wrap.append(h('p', { class: 'muted center small' }, `${rows.length}명 참가`));
+  wrap.append(h('ol', { class: 'ranklist' }, ...rows.map((r) => h('li', { class: r.id === t ? 'me-row' : '' },
+    h('span', { class: 'rk' }, `${r.rank}위`), h('span', { class: 'nm' }, `${r.stem} ${r.name}`), h('span', { class: 'sc' }, `${r.score}점`)))));
   return wrap;
 }
 

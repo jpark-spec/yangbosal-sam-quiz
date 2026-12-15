@@ -20,8 +20,21 @@ export function normBirth(raw) {
 export const normName = (s) => String(s || '').replace(/\s+/g, '');
 
 // 리허설 모드(?mock=1)에서만 쓰는 가상 명단. 생년월일은 모두 000101 (2000년 1월 1일)
+export const DEMO_TEAMS = {
+  t01: { name: '나무', stem: '甲', el: 'wood', order: 1 },
+  t02: { name: '태양', stem: '丙', el: 'fire', order: 2 },
+  t03: { name: '평야', stem: '己', el: 'earth', order: 3 },
+  t04: { name: '석탑', stem: '庚', el: 'metal', order: 4 },
+};
 export const DEMO_ROSTER = [
-  '김가람', '이나래', '박다솜', '최라온', '정마루', '강바다',
-  '조사랑', '윤아라', '장자람', '임차미', '한하늘', '오한결',
-].map((name, i) => ({ id: `d${String(i + 1).padStart(2, '0')}`, name }));
+  ['김가람', 't01'], ['이나래', 't01'], ['박다솜', 't01'],
+  ['최라온', 't02'], ['정마루', 't02'], ['강바다', 't02'],
+  ['조사랑', 't03'], ['윤아라', 't03'], ['장자람', 't03'],
+  ['임차미', 't04'], ['한하늘', 't04'], ['오한결', 't04'],
+].map(([name, team], i) => ({ id: `d${String(i + 1).padStart(2, '0')}`, name, team }));
 export const DEMO_BIRTH = '000101';
+
+// 팀 색 (오행)
+export const EL_COLOR = {
+  wood: ['#2f6db5', '#fff'], fire: ['#c8372d', '#fff'], earth: ['#e0a92e', '#2a1d05'], metal: ['#ece4d6', '#1d1512'], water: ['#1e3354', '#dbe6ff'],
+};

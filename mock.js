@@ -1,6 +1,6 @@
 // 리허설 모드: 서버 없이 한 브라우저의 여러 탭끼리 데이터를 주고받습니다.
 // 진행자 비밀번호는 1234 입니다.
-import { DEMO_ROSTER, DEMO_BIRTH, hashBirth } from './roster.js';
+import { DEMO_ROSTER, DEMO_TEAMS, DEMO_BIRTH, hashBirth } from './roster.js';
 
 const KEY = 'ybs-mock-db';
 const channel = new BroadcastChannel('ybs-mock');
@@ -43,8 +43,10 @@ export async function connect() {
   const tree = load();
   if (!at(tree, 'secret/hostKey')) put(tree, 'secret/hostKey', '1234');
   if (!at(tree, 'roster')) {
+    put(tree, 'teams', DEMO_TEAMS);
     for (const r of DEMO_ROSTER) {
       put(tree, `roster/${r.id}/name`, r.name);
+      put(tree, `roster/${r.id}/team`, r.team);
       put(tree, `rosterSecret/${r.id}`, await hashBirth(r.id, DEMO_BIRTH));
     }
   }
