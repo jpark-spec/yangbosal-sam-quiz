@@ -35,7 +35,7 @@
       ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
       "$pid": {
         "uid": {
-          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('claims/' + auth.uid).val() === $pid && newData.parent().parent().parent().child('claimProof/' + auth.uid).val() === root.child('rosterSecret/' + $pid).val()"
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('claims/' + auth.uid).val() === $pid && newData.parent().parent().parent().child('claimProof/' + auth.uid).val() === root.child('rosterSecret/' + $pid).val() && newData.parent().parent().parent().child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).val() === auth.uid && (!root.child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).exists() || root.child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).val() === auth.uid)"
         }
       }
     },
@@ -64,6 +64,13 @@
     "teams": {
       ".read": "auth != null",
       ".write": false
+    },
+    "teamClaims": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
+      "$tid": {
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().parent().child('claims/' + auth.uid).exists() && root.child('roster/' + newData.parent().parent().child('claims/' + auth.uid).val() + '/team').val() === $tid"
+      }
     }
   }
 }

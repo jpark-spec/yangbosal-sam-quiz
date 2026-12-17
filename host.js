@@ -192,9 +192,10 @@ function showBoard(final) {
 
 function release(id) {
   const p = players[id];
-  if (!confirm(`${p.name}님의 기기 연결을 풀까요? 새 폰에서 다시 입장할 수 있게 됩니다.`)) return;
+  if (!confirm(`${p.name}님의 기기 연결을 풀까요? 이 팀의 대표 자리가 비어서, 같은 팀의 다른 사람이 새로 입장할 수 있게 됩니다.`)) return;
   const u = { [`players/${id}/uid`]: null };
   if (p.uid) u[`claims/${p.uid}`] = null;
+  if (p.team) u[`teamClaims/${p.team}`] = null;
   act(() => D.write(u));
 }
 
@@ -212,7 +213,7 @@ function resetGame(keepClaims) {
       if (keepClaims && players[id]?.uid) pl[id].uid = players[id].uid;
     }
     const u = { players: pl, answers: null, results: null, game: { phase: 'lobby', q: 0, answered: 0 } };
-    if (!keepClaims) u.claims = null;
+    if (!keepClaims) { u.claims = null; u.teamClaims = null; }
     await D.write(u);
     draft = null;
     lastBoard = null;
@@ -394,10 +395,10 @@ function renderPlayers() {
   $('#filters').replaceChildren(h('span', { class: 'muted small' }, `접속 ${Object.values(players).filter((p) => p.uid).length}명`));
   $('#players').replaceChildren(...order.filter((t) => byTeam[t]).map((t) => {
     const ms = byTeam[t].sort(sortByName);
-    const joined = ms.filter((p) => p.uid).length;
+    const rep = ms.find((p) => p.uid);
     return h('div', { class: `tgroup${showToggle && hitTeams[t] ? ' hit' : ''}` },
       h('div', { class: 'thead' }, t === '-' ? h('span', {}, '팀 없음') : teamChip(t),
-        h('span', { class: 'muted small' }, `${joined}/${ms.length}명 접속`),
+        h('span', { class: 'muted small' }, rep ? `대표 ${rep.name}` : '아직 아무도 안 들어옴'),
         h('span', { class: 'spacer' }),
         h('strong', { class: 'tscore' }, `${ts[t] || 0}점`)),
       ...ms.map((p) => {

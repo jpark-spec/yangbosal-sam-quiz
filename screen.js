@@ -68,7 +68,7 @@ function lobby(joined) {
     h('div', { class: 'lobby-left' },
       h('p', { class: 'eyebrow' }, '2027 丁未년 · 팀 대항전'),
       h('h1', { class: 'title huge' }, '양보살 퀴즈'),
-      h('p', { class: 'lead' }, 'QR을 찍고 이름과 생년월일로 입장하세요.'),
+      h('p', { class: 'lead' }, 'QR을 찍고 이름과 생년월일로 입장하세요. 팀마다 대표 한 명만 들어올 수 있어요.'),
       h('p', { class: 'url' }, playUrl),
       h('p', { class: 'joined' }, h('strong', {}, joined.length), ` / ${rosterCount}명 입장 · `,
         h('strong', {}, new Set(joined.map((p) => p.team)).size), ` / ${Object.keys(teams).length}팀`),

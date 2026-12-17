@@ -232,3 +232,5 @@ body.screen { min-height: 100vh; overflow: hidden; background: radial-gradient(e
 .tscore { font-size: 1.1rem; color: var(--yellow); }
 .ranklist.big.cols6 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(6, auto); width: min(1300px, 90vw); }
 .step .stem { font-family: 'Gowun Batang', serif; font-weight: 700; font-size: clamp(1.6rem, 3vw, 2.8rem); width: 1.6em; height: 1.6em; display: grid; place-items: center; border-radius: 50%; }
+
+.notice { background: #3a2f10; border: 1px solid var(--yellow); color: #ffe7a3; border-radius: 10px; padding: 10px 12px; font-size: .92rem; margin: 10px 0 0; }

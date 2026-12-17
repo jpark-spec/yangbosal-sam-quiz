@@ -113,6 +113,7 @@ function buildLogin() {
     h('p', { class: 'eyebrow' }, '2027 丁未년'),
     h('h1', { class: 'title' }, '양보살 퀴즈'),
     h('p', { class: 'muted' }, '이름과 생년월일을 넣고 신당에 들어오세요.'),
+    h('p', { class: 'notice' }, '한 팀에 한 명만 들어올 수 있어요. 테이블에서 대표 한 명을 정해 주세요.'),
     h('div', { class: 'card loginform' },
       h('label', {}, '이름'), name,
       h('label', {}, '생년월일'), birth,
@@ -140,10 +141,20 @@ async function doLogin() {
     const p = players[pid];
     if (!p) { msg = '아직 방이 열리지 않았어요. 잠시 후 다시 눌러 주세요.'; return; }
     if (p.uid && p.uid !== uid) { msg = '이미 다른 기기에서 들어온 이름이에요. 진행자에게 말씀해 주세요.'; return; }
+    const tid = roster[pid].team;
+    const rep = tid ? await D.read(`teamClaims/${tid}`).catch(() => null) : null;
+    if (rep && rep !== uid) {
+      const repName = Object.values(players).find((x) => x.uid === rep)?.name;
+      const tname = teams[tid]?.name || '이';
+      msg = `${tname} 팀은 이미 ${repName ? `${repName}님이` : '다른 팀원이'} 대표로 들어왔어요. 한 팀에 한 명만 들어올 수 있어요.`;
+      return;
+    }
     if (p.uid !== uid) {
       const proof = await hashBirth(pid, b);
       try {
-        await D.write({ [`claimProof/${uid}`]: proof, [`claims/${uid}`]: pid, [`players/${pid}/uid`]: uid });
+        const u = { [`claimProof/${uid}`]: proof, [`claims/${uid}`]: pid, [`players/${pid}/uid`]: uid };
+        if (tid && rep !== uid) u[`teamClaims/${tid}`] = uid;
+        await D.write(u);
       } catch (e) {
         console.warn(e);
         msg = '생년월일이 맞지 않아요. 다시 확인해 주세요. 계속 안 되면 진행자에게 말씀해 주세요.';

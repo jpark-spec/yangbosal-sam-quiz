@@ -77,6 +77,10 @@ export async function write(updates) {
     if (v !== null && /^players\/[^/]+\/uid$/.test(p) && !at(tree, `hosts/${myUid}`)) {
       const pid = parts(p)[1];
       if (updates[`claimProof/${myUid}`] !== at(tree, `rosterSecret/${pid}`)) throw new Error('PERMISSION_DENIED');
+      const tid = at(tree, `roster/${pid}/team`);
+      const seat = at(tree, `teamClaims/${tid}`);
+      if (seat && seat !== myUid) throw new Error('PERMISSION_DENIED');
+      if (!seat && updates[`teamClaims/${tid}`] !== myUid) throw new Error('PERMISSION_DENIED');
     }
     if (v !== null && /^answers\/[^/]+\/[^/]+$/.test(p)) {
       const [, q, pid] = parts(p);
