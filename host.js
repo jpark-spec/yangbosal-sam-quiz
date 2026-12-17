@@ -1,12 +1,12 @@
 // 진행자 화면
 // 흐름: 유형 고르기 → 폰에 미리 보내기(준비) → 답 받기 시작 → 시간 끝나면 자동 마감 → 정답 찍기 → 정답자 기록
 //       → (원할 때) 중간 순위 / 최종 순위 발표
-import * as D from './db.js';
-import { markCorrect, teamScores, teamRanking, scoringTeams } from './scoring.js';
-import { EL_COLOR } from './roster.js';
+import * as D from './db.js?v=3';
+import { markCorrect, teamScores, teamRanking, scoringTeams } from './scoring.js?v=3';
+import { EL_COLOR } from './roster.js?v=3';
 import {
   h, fmtAns, sortByName, MARKS, qTitle, TYPE_NAME, PLAN, DEFAULT_SECONDS,
-} from './ui.js';
+} from './ui.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 let uid = null;
@@ -70,6 +70,48 @@ function start() {
   $('#resetKeep').onclick = () => resetGame(true);
   $('#resetAll').onclick = () => resetGame(false);
   $('#toLobby').onclick = () => act(() => D.write({ 'game/phase': 'lobby' }));
+  $('#checkRoster').onclick = checkRoster;
+  D.read('meta/version').then((v) => {
+    if (v !== D.APP_VERSION) {
+      $('#warn').hidden = false;
+      $('#warn').textContent = `Firebase 명단 데이터(${v || '버전 없음'})가 지금 앱(${D.APP_VERSION})과 맞지 않아요. 새 firebase-import.json을 가져온 뒤 '전체 초기화'를 눌러 주세요.`;
+    }
+  }).catch(() => {});
+}
+
+// 명단·팀·접속 상태가 서로 맞는지 점검합니다.
+async function checkRoster() {
+  const [ver, src, tm, tc] = await Promise.all([
+    D.read('meta/version').catch(() => null), D.read('roster').catch(() => null),
+    D.read('teams').catch(() => null), D.read('teamClaims').catch(() => null),
+  ]);
+  const out = [];
+  const bad = [];
+  out.push(`앱 버전 ${D.APP_VERSION} / 데이터 버전 ${ver || '없음'}${ver === D.APP_VERSION ? ' ✓' : ' ✗'}`);
+  if (ver !== D.APP_VERSION) bad.push('데이터 버전이 달라요 → 새 firebase-import.json 가져오기');
+  const r = src || {};
+  const t = tm || {};
+  out.push(`명단 ${Object.keys(r).length}명 · 팀 ${Object.keys(t).length}개 · 방에 등록된 사람 ${Object.keys(players).length}명`);
+  const names = {};
+  for (const [id, x] of Object.entries(r)) {
+    if (!t[x.team]) bad.push(`${x.name}(${id})의 팀 ${x.team}이 팀 목록에 없어요`);
+    (names[x.name] ||= []).push(id);
+  }
+  for (const [n, ids] of Object.entries(names)) if (ids.length > 1) bad.push(`같은 이름이 둘 이상: ${n} (${ids.join(', ')})`);
+  for (const [id, x] of Object.entries(r)) {
+    const p = players[id];
+    if (!p) bad.push(`${x.name}(${id})이 방에 없어요 → 전체 초기화 필요`);
+    else if (p.name !== x.name || (p.team || null) !== (x.team || null)) bad.push(`${id}: 방에는 ${p.name}/${p.team}, 명단에는 ${x.name}/${x.team} → 전체 초기화 필요`);
+  }
+  for (const [id, p] of Object.entries(players)) if (!r[id]) bad.push(`방에만 있는 사람: ${p.name}(${id}) → 전체 초기화 필요`);
+  for (const [tid, u] of Object.entries(tc || {})) {
+    const rep = Object.values(players).find((p) => p.uid === u);
+    if (!rep) bad.push(`${t[tid]?.name || tid} 팀 대표 자리가 주인 없이 잡혀 있어요 → 해당 팀 '기기 해제' 또는 전체 초기화`);
+    else if (rep.team !== tid) bad.push(`${t[tid]?.name || tid} 팀 대표 자리를 다른 팀 ${rep.name}님이 잡고 있어요`);
+  }
+  out.push('');
+  out.push(bad.length ? `문제 ${bad.length}개:` : '문제 없음 ✓');
+  alert(out.concat(bad.map((b) => `· ${b}`)).join('\n'));
 }
 
 function watchLive() {
@@ -193,7 +235,7 @@ function showBoard(final) {
 function release(id) {
   const p = players[id];
   if (!confirm(`${p.name}님의 기기 연결을 풀까요? 이 팀의 대표 자리가 비어서, 같은 팀의 다른 사람이 새로 입장할 수 있게 됩니다.`)) return;
-  const u = { [`players/${id}/uid`]: null };
+  const u = { [`players/${id}/uid`]: null, [`players/${id}/email`]: null };
   if (p.uid) u[`claims/${p.uid}`] = null;
   if (p.team) u[`teamClaims/${p.team}`] = null;
   act(() => D.write(u));
@@ -202,7 +244,7 @@ function release(id) {
 function resetGame(keepClaims) {
   const text = keepClaims
     ? '판을 초기화할까요? 모든 답과 점수가 지워져요. 접속한 폰은 그대로 유지돼요.'
-    : '전체를 초기화할까요? 모든 기록과 폰 접속까지 지워져서, 모두 이름과 생년월일로 다시 입장해야 해요.';
+    : '전체를 초기화할까요? 모든 기록과 폰 접속까지 지워져서, 모두 Google 계정으로 다시 입장해야 해요.';
   if (!confirm(text)) return;
   act(async () => {
     const src = (await D.read('roster')) || {};
@@ -213,6 +255,7 @@ function resetGame(keepClaims) {
       if (keepClaims && players[id]?.uid) pl[id].uid = players[id].uid;
     }
     const u = { players: pl, answers: null, results: null, game: { phase: 'lobby', q: 0, answered: 0 } };
+    if (keepClaims) for (const id of Object.keys(pl)) if (pl[id].uid && players[id]?.email) pl[id].email = players[id].email;
     if (!keepClaims) { u.claims = null; u.teamClaims = null; }
     await D.write(u);
     draft = null;
@@ -407,7 +450,7 @@ function renderPlayers() {
         return h('div', { class: `prow${p.uid ? '' : ' absent'}` },
           h('span', { class: `dot${p.uid ? ' on' : ''}`, title: p.uid ? '접속 중' : '미접속' }),
           h('span', { class: 'pname' }, p.name),
-          h('span', {}),
+          h('span', { class: 'pmail', title: p.email || '' }, p.email ? p.email.split('@')[0] : ''),
           h('span', { class: `pans${showToggle ? (right ? ' right' : ' wrong') : ''}` }, q && a ? fmtAns(q, a.v) : ''),
           showToggle && (p.uid || a)
             ? h('button', { class: `tiny${right ? '' : ' ghost'}`, onclick: () => toggleCorrect(p.id) }, right ? '정답 취소' : '정답 인정')

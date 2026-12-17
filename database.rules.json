@@ -6,11 +6,15 @@
       ".read": false,
       ".write": false
     },
-    "rosterSecret": {
-      ".read": false,
+    "meta": {
+      ".read": "auth != null",
       ".write": false
     },
     "roster": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "teams": {
       ".read": "auth != null",
       ".write": false
     },
@@ -24,18 +28,19 @@
       ".read": true,
       ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()"
     },
-    "claimProof": {
-      "$uid": {
-        ".read": false,
-        ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.val().length === 16"
-      }
+    "results": {
+      ".read": true,
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()"
     },
     "players": {
       ".read": true,
       ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
       "$pid": {
         "uid": {
-          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('claims/' + auth.uid).val() === $pid && newData.parent().parent().parent().child('claimProof/' + auth.uid).val() === root.child('rosterSecret/' + $pid).val() && newData.parent().parent().parent().child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).val() === auth.uid && (!root.child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).exists() || root.child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).val() === auth.uid)"
+          ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase().matches(/.*@(sampartners\\.co\\.kr|samseoul\\.com)$/) && !data.exists() && newData.val() === auth.uid && newData.parent().child('name').exists() && newData.parent().parent().parent().child('claims/' + auth.uid).val() === $pid && newData.parent().parent().parent().child('teamClaims/' + root.child('roster/' + $pid + '/team').val()).val() === auth.uid"
+        },
+        "email": {
+          ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase().matches(/.*@(sampartners\\.co\\.kr|samseoul\\.com)$/) && newData.val() === auth.token.email && newData.parent().child('uid').val() === auth.uid"
         }
       }
     },
@@ -43,7 +48,14 @@
       ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.isString() && newData.parent().parent().child('players/' + newData.val() + '/uid').val() === auth.uid"
+        ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase().matches(/.*@(sampartners\\.co\\.kr|samseoul\\.com)$/) && auth.uid === $uid && newData.isString() && newData.parent().parent().child('players/' + newData.val() + '/uid').val() === auth.uid && (!data.exists() || root.child('players/' + data.val() + '/uid').val() !== auth.uid)"
+      }
+    },
+    "teamClaims": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
+      "$tid": {
+        ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase().matches(/.*@(sampartners\\.co\\.kr|samseoul\\.com)$/) && !data.exists() && newData.val() === auth.uid && newData.parent().parent().child('claims/' + auth.uid).exists() && root.child('roster/' + newData.parent().parent().child('claims/' + auth.uid).val() + '/team').val() === $tid"
       }
     },
     "answers": {
@@ -55,21 +67,6 @@
           ".write": "auth != null && !data.exists() && root.child('players/' + $pid + '/uid').val() === auth.uid && root.child('game/phase').val() === 'open' && root.child('game/qKey').val() === $q",
           ".validate": "newData.hasChildren(['v', 't']) && newData.child('t').val() === now && (newData.child('v').isString() || newData.child('v').isNumber())"
         }
-      }
-    },
-    "results": {
-      ".read": true,
-      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()"
-    },
-    "teams": {
-      ".read": "auth != null",
-      ".write": false
-    },
-    "teamClaims": {
-      ".read": "auth != null",
-      ".write": "auth != null && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('secret/hostKey').val()",
-      "$tid": {
-        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && newData.parent().parent().child('claims/' + auth.uid).exists() && root.child('roster/' + newData.parent().parent().child('claims/' + auth.uid).val() + '/team').val() === $tid"
       }
     }
   }

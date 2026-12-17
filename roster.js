@@ -1,25 +1,35 @@
 // 입장 확인 도구
-// 실제 명단(이름)과 생년월일 해시는 코드에 넣지 않고 Firebase에만 둡니다.
-// (공개 저장소에 올려도 생년월일을 알아낼 수 없게 하기 위해서예요.)
+// 실제 명단(이름·팀)은 코드에 넣지 않고 Firebase에만 둡니다.
 
-// 생년월일 확인값: 6자리(YYMMDD) 기준
-export async function hashBirth(id, yymmdd) {
-  const data = new TextEncoder().encode(`ybs27|${id}|${yymmdd}`);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
-}
+// 이 도메인의 Google 계정만 들어올 수 있어요. (database.rules.json 에도 같은 목록이 있어요)
+export const ALLOWED_DOMAINS = ['sampartners.co.kr', 'samseoul.com'];
 
-// 입력한 생년월일을 6자리로 맞춥니다. 19880302, 880302, 88.03.02 모두 → 880302
-export function normBirth(raw) {
-  const d = String(raw || '').replace(/\D/g, '');
-  if (d.length === 8) return d.slice(2);
-  if (d.length === 6) return d;
-  return null;
+export function emailOk(email) {
+  const m = String(email || '').toLowerCase().match(/@([^@]+)$/);
+  return !!m && ALLOWED_DOMAINS.includes(m[1]);
 }
 
 export const normName = (s) => String(s || '').replace(/\s+/g, '');
 
-// 리허설 모드(?mock=1)에서만 쓰는 가상 명단. 생년월일은 모두 000101 (2000년 1월 1일)
+// Google 계정 이름으로 명단에서 사람을 찾습니다.
+// '박상진', '박상진 (Jin)', 'Jin 박상진', '박상진/BX' 같은 표기도 찾아요. 하나로 정해지지 않으면 null.
+export function matchName(displayName, roster) {
+  const ids = Object.keys(roster || {});
+  const raw = String(displayName || '');
+  const full = normName(raw);
+  if (!full) return null;
+  const exact = ids.filter((id) => normName(roster[id].name) === full);
+  if (exact.length === 1) return exact[0];
+  const noParen = normName(raw.replace(/[([{].*?[)\]}]/g, ''));
+  const ex2 = ids.filter((id) => normName(roster[id].name) === noParen);
+  if (ex2.length === 1) return ex2[0];
+  const hangul = (raw.match(/[가-힣]+/g) || []);
+  const hits = ids.filter((id) => hangul.includes(normName(roster[id].name)));
+  if (hits.length === 1) return hits[0];
+  return null;
+}
+
+// 리허설 모드(?mock=1)에서만 쓰는 가상 명단
 export const DEMO_TEAMS = {
   t01: { name: '나무', stem: '甲', el: 'wood', order: 1 },
   t02: { name: '태양', stem: '丙', el: 'fire', order: 2 },
@@ -32,7 +42,6 @@ export const DEMO_ROSTER = [
   ['조사랑', 't03'], ['윤아라', 't03'], ['장자람', 't03'],
   ['임차미', 't04'], ['한하늘', 't04'], ['오한결', 't04'],
 ].map(([name, team], i) => ({ id: `d${String(i + 1).padStart(2, '0')}`, name, team }));
-export const DEMO_BIRTH = '000101';
 
 // 팀 색 (오행)
 export const EL_COLOR = {

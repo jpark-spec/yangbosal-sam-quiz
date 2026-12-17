@@ -1,16 +1,16 @@
 // 참가자 폰 화면
-import * as D from './db.js';
-import { hashBirth, normBirth, normName, EL_COLOR } from './roster.js';
-import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js';
-import { teamScores, scoringTeams } from './scoring.js';
+import * as D from './db.js?v=3';
+import { emailOk, matchName, normName, ALLOWED_DOMAINS, EL_COLOR } from './roster.js?v=3';
+import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js?v=3';
+import { teamScores, scoringTeams } from './scoring.js?v=3';
 
 const app = document.getElementById('app');
 let uid = null;
+let acct = null; // Google 계정 { uid, email, name, anon }
 let me = null;
 let game = null;
 let players = {};
 let results = {};
-let roster = null;
 let teams = {};
 let myAns = null;
 let ansPath = null;
@@ -21,21 +21,55 @@ let busy = false;
 let msg = '';
 let lastKey = null;
 let lastQKey = null;
-const form = { name: '', birth: '' };
+let started = false;
+// 입장 단계: 'pick' = 이름 확인, 'type' = 이름 직접 입력
+let step = 'pick';
+let cand = null; // 명단에서 찾은 사람 id
+let roster = null;
+const form = { name: '' };
+
+// 카카오톡·네이버·인스타그램 등 앱 안 브라우저에서는 Google 로그인이 막혀요.
+const UA = navigator.userAgent || '';
+const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\/|; wv\)/i.test(UA);
+if (/KAKAOTALK/i.test(UA) && !D.MOCK) {
+  location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`;
+}
 
 boot();
 
 async function boot() {
   app.replaceChildren(h('div', { class: 'center' }, h('p', { class: 'muted' }, '양보살 신당에 연결하는 중…')));
   try {
-    uid = await D.connect();
+    await D.connect({ anon: false });
   } catch (e) {
     console.error(e);
     app.replaceChildren(h('div', { class: 'center' }, h('p', { class: 'msg' }, '연결하지 못했어요. 와이파이나 데이터를 확인하고 새로고침해 주세요.')));
     return;
   }
+  await afterAuth();
+  render(true);
+}
+
+// 로그인 상태가 바뀔 때마다 불러요.
+async function afterAuth() {
+  acct = D.user();
+  uid = acct && !acct.anon ? acct.uid : null;
+  me = null;
+  cand = null;
+  step = 'pick';
+  if (!uid || !emailOk(acct.email)) return;
   me = (await D.read(`claims/${uid}`).catch(() => null)) || null;
   roster = await D.read('roster').catch(() => null);
+  if (!started) startListening();
+  if (me) {
+    const p = await D.read(`players/${me}`).catch(() => null);
+    if (!p || p.uid !== uid) me = null; // 예전 기록이면 버림
+  }
+  if (!me && roster) cand = matchName(acct.name, roster);
+}
+
+function startListening() {
+  started = true;
   D.listen('game', (v) => {
     game = v;
     if ((game?.qKey || null) !== lastQKey) { lastQKey = game?.qKey || null; pick = null; numDraft = ''; msg = ''; }
@@ -51,6 +85,7 @@ async function boot() {
   });
   D.listen('results', (v) => { results = v || {}; render(); });
   D.listen('teams', (v) => { teams = v || {}; lastKey = null; render(); });
+  D.listen('roster', (v) => { roster = v; if (!me && acct && !cand) cand = matchName(acct.name, roster); lastKey = null; render(); });
   setInterval(tick, 400);
 }
 
@@ -84,13 +119,13 @@ function render(force) {
   const v = view();
   if (!force && v.key === lastKey) return;
   lastKey = v.key;
-  app.replaceChildren(v.build());
+  app.replaceChildren(v.build(), h('p', { class: 'ver' }, D.APP_VERSION));
   tick();
 }
 const rerender = () => render(true);
 
 function view() {
-  if (!me) return { key: `login|${msg}|${busy}`, build: buildLogin };
+  if (!me) return { key: `login|${acct?.uid}|${step}|${cand}|${msg}|${busy}|${roster ? 1 : 0}|${Object.keys(teams).length}`, build: buildLogin };
   const ph = game?.phase || 'lobby';
   const res = game?.qKey ? results[game.qKey] || null : null;
   const key = ['g', me, ph, game?.qKey || '', myAns ? 'a' : '-', pick ?? '', msg, myScore(),
@@ -99,49 +134,123 @@ function view() {
 }
 
 // ---------- 입장 ----------
-function buildLogin() {
-  const name = h('input', {
-    class: 'field', placeholder: '이름', autocomplete: 'off', value: form.name,
-    oninput: (e) => { form.name = e.target.value; },
-  });
-  const birth = h('input', {
-    class: 'field', placeholder: '생년월일 6자리 (예: 880302)', inputmode: 'numeric', autocomplete: 'off', value: form.birth,
-    oninput: (e) => { form.birth = e.target.value; },
-    onkeydown: (e) => { if (e.key === 'Enter') doLogin(); },
-  });
+function shell(...kids) {
   const wrap = h('div', { class: 'login' },
     h('p', { class: 'eyebrow' }, '2027 丁未년'),
     h('h1', { class: 'title' }, '양보살 퀴즈'),
-    h('p', { class: 'muted' }, '이름과 생년월일을 넣고 신당에 들어오세요.'),
-    h('p', { class: 'notice' }, '한 팀에 한 명만 들어올 수 있어요. 테이블에서 대표 한 명을 정해 주세요.'),
-    h('div', { class: 'card loginform' },
-      h('label', {}, '이름'), name,
-      h('label', {}, '생년월일'), birth,
-      h('button', { class: 'primary big', onclick: doLogin, disabled: busy }, busy ? '확인 중…' : '입장하기'),
-    ),
-  );
+    ...kids);
   if (msg) wrap.append(h('p', { class: 'msg' }, msg));
-  setTimeout(() => { if (!form.name) name.focus(); }, 60);
   return wrap;
 }
 
-async function doLogin() {
+function buildLogin() {
+  if (IN_APP && !D.MOCK) {
+    return shell(
+      h('p', { class: 'notice' }, '지금 화면은 앱 안의 브라우저라서 Google 로그인이 막혀요.'),
+      h('div', { class: 'card loginform' },
+        h('p', {}, '오른쪽 위(또는 아래) 메뉴 ⋮ 에서 "다른 브라우저로 열기"를 눌러 Safari나 Chrome으로 열어 주세요.'),
+        h('button', { class: 'primary big', onclick: copyLink }, '주소 복사하기'),
+        h('p', { class: 'muted small' }, '복사한 주소를 Safari나 Chrome 주소창에 붙여 넣어도 돼요.')));
+  }
+  if (!acct || acct.anon) {
+    return shell(
+      h('p', { class: 'muted' }, '회사 Google 계정으로 신당에 들어오세요.'),
+      h('p', { class: 'notice' }, '한 팀에 한 명만 들어올 수 있어요. 테이블에서 대표 한 명을 정해 주세요.'),
+      h('div', { class: 'card loginform' },
+        h('button', { class: 'primary big', onclick: doGoogle, disabled: busy }, busy ? '로그인 중…' : 'Google 계정으로 입장'),
+        h('p', { class: 'muted small' }, `${ALLOWED_DOMAINS.map((d) => `@${d}`).join(' 또는 ')} 계정만 들어올 수 있어요.`)));
+  }
+  if (!emailOk(acct.email)) {
+    return shell(
+      h('div', { class: 'card loginform' },
+        h('p', {}, `${acct.email || '이 계정'}은 회사 계정이 아니에요.`),
+        h('p', { class: 'muted small' }, `${ALLOWED_DOMAINS.map((d) => `@${d}`).join(' 또는 ')} 계정으로 다시 로그인해 주세요.`),
+        h('button', { class: 'primary big', onclick: switchAccount }, '다른 계정으로 로그인')));
+  }
+  if (!roster) {
+    return shell(h('div', { class: 'card loginform' },
+      h('p', {}, '아직 명단이 준비되지 않았어요.'),
+      h('p', { class: 'muted small' }, '잠시 후 새로고침해 주세요. 계속 이러면 진행자에게 말씀해 주세요.')));
+  }
+  const acctLine = h('p', { class: 'muted small' }, `로그인: ${acct.email}`);
+  if (step === 'pick' && cand && roster[cand]) {
+    const r = roster[cand];
+    return shell(
+      h('div', { class: 'card loginform' },
+        h('p', { class: 'muted' }, '이 분 맞나요?'),
+        h('p', { class: 'who' }, h('strong', {}, r.name), ' ', teamTag(r.team)),
+        h('button', { class: 'primary big', onclick: () => doClaim(cand), disabled: busy }, busy ? '들어가는 중…' : '네, 입장할게요'),
+        h('button', { class: 'ghost', onclick: () => { step = 'type'; msg = ''; rerender(); } }, '아니요, 이름을 직접 넣을게요'),
+        acctLine),
+      h('p', { class: 'notice' }, '한 팀에 한 명만 들어올 수 있어요.'));
+  }
+  const name = h('input', {
+    class: 'field', placeholder: '이름 (예: 홍길동)', autocomplete: 'off', value: form.name,
+    oninput: (e) => { form.name = e.target.value; },
+    onkeydown: (e) => { if (e.key === 'Enter') byTyped(); },
+  });
+  setTimeout(() => { if (!form.name) name.focus(); }, 60);
+  return shell(
+    h('div', { class: 'card loginform' },
+      h('p', { class: 'muted' }, cand ? '명단의 실명을 넣어 주세요.' : `Google 계정 이름(${acct.name || '없음'})으로는 명단에서 찾지 못했어요. 실명을 넣어 주세요.`),
+      h('label', {}, '이름'), name,
+      h('button', { class: 'primary big', onclick: byTyped, disabled: busy }, busy ? '들어가는 중…' : '입장하기'),
+      acctLine,
+      h('button', { class: 'ghost small', onclick: switchAccount }, '다른 계정으로 로그인')),
+    h('p', { class: 'notice' }, '한 팀에 한 명만 들어올 수 있어요.'));
+}
+
+async function copyLink() {
+  try { await navigator.clipboard.writeText(location.href); msg = '주소를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.'; } catch { msg = location.href; }
+  rerender();
+}
+
+async function doGoogle() {
   if (busy) return;
-  const n = normName(form.name);
-  const b = normBirth(form.birth);
-  if (!n) { msg = '이름을 넣어 주세요.'; return rerender(); }
-  if (!b) { msg = '생년월일을 6자리로 넣어 주세요. (예: 1988년 3월 2일 → 880302)'; return rerender(); }
   busy = true;
+  msg = '';
   rerender();
   try {
-    if (!roster) roster = await D.read('roster').catch(() => null);
-    if (!roster) { msg = '아직 방이 열리지 않았어요. 잠시 후 다시 눌러 주세요.'; return; }
-    const pid = Object.keys(roster).find((id) => normName(roster[id].name) === n);
-    if (!pid) { msg = '명단에서 이름을 찾지 못했어요. 띄어쓰기 없이 실명으로 넣어 주세요.'; return; }
-    const p = players[pid];
+    await D.signInGoogle();
+    await afterAuth();
+  } catch (e) {
+    console.warn(e);
+    const code = String(e?.code || e?.message || '');
+    if (/popup-closed|cancelled-popup/.test(code)) msg = '';
+    else if (/popup-blocked/.test(code)) msg = '팝업이 막혔어요. 버튼을 한 번 더 눌러 주세요.';
+    else if (/unauthorized-domain/.test(code)) msg = '이 주소는 아직 로그인이 허용되지 않았어요. 진행자에게 말씀해 주세요. (unauthorized-domain)';
+    else if (/operation-not-allowed/.test(code)) msg = 'Google 로그인이 아직 켜져 있지 않아요. 진행자에게 말씀해 주세요. (operation-not-allowed)';
+    else msg = `로그인하지 못했어요. 다시 눌러 주세요. (${code || '알 수 없음'})`;
+  } finally {
+    busy = false;
+    rerender();
+  }
+}
+
+async function switchAccount() {
+  await D.signOutUser().catch(() => {});
+  acct = null; uid = null; me = null; msg = '';
+  rerender();
+}
+
+function byTyped() {
+  const n = normName(form.name);
+  if (!n) { msg = '이름을 넣어 주세요.'; return rerender(); }
+  const ids = Object.keys(roster || {}).filter((id) => normName(roster[id].name) === n);
+  if (!ids.length) { msg = '명단에서 이 이름을 찾지 못했어요. 띄어쓰기 없이 실명으로 넣어 주세요.'; return rerender(); }
+  return doClaim(ids[0]);
+}
+
+async function doClaim(pid) {
+  if (busy) return;
+  busy = true;
+  msg = '';
+  rerender();
+  try {
+    const p = await D.read(`players/${pid}`);
     if (!p) { msg = '아직 방이 열리지 않았어요. 잠시 후 다시 눌러 주세요.'; return; }
-    if (p.uid && p.uid !== uid) { msg = '이미 다른 기기에서 들어온 이름이에요. 진행자에게 말씀해 주세요.'; return; }
-    const tid = roster[pid].team;
+    if (p.uid && p.uid !== uid) { msg = `${p.name}님은 이미 다른 기기에서 들어와 있어요. 진행자에게 말씀해 주세요.`; return; }
+    const tid = roster[pid]?.team || p.team;
     const rep = tid ? await D.read(`teamClaims/${tid}`).catch(() => null) : null;
     if (rep && rep !== uid) {
       const repName = Object.values(players).find((x) => x.uid === rep)?.name;
@@ -150,14 +259,13 @@ async function doLogin() {
       return;
     }
     if (p.uid !== uid) {
-      const proof = await hashBirth(pid, b);
+      const u = { [`claims/${uid}`]: pid, [`players/${pid}/uid`]: uid, [`players/${pid}/email`]: acct.email };
+      if (tid && rep !== uid) u[`teamClaims/${tid}`] = uid;
       try {
-        const u = { [`claimProof/${uid}`]: proof, [`claims/${uid}`]: pid, [`players/${pid}/uid`]: uid };
-        if (tid && rep !== uid) u[`teamClaims/${tid}`] = uid;
         await D.write(u);
       } catch (e) {
         console.warn(e);
-        msg = '생년월일이 맞지 않아요. 다시 확인해 주세요. 계속 안 되면 진행자에게 말씀해 주세요.';
+        msg = `입장을 서버가 받아 주지 않았어요. 이 화면을 진행자에게 보여 주세요. (코드: ${String(e?.code || e?.message || 'denied').slice(0, 40)})`;
         return;
       }
     }

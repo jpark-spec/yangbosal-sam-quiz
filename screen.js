@@ -1,11 +1,11 @@
 // 행사장 큰 화면: QR 대기, 준비·제출 현황, 정답 분포, 순위
-import * as D from './db.js';
-import { PLAY_URL } from './config.js';
-import { EL_COLOR } from './roster.js';
-import { scoringTeams } from './scoring.js';
+import * as D from './db.js?v=3';
+import { PLAY_URL } from './config.js?v=3';
+import { EL_COLOR } from './roster.js?v=3';
+import { scoringTeams } from './scoring.js?v=3';
 import {
   h, MARKS, qTitle, typeGuide, sortByName, fmtAns,
-} from './ui.js';
+} from './ui.js?v=3';
 
 const app = document.getElementById('app');
 const foot = document.getElementById('foot');
@@ -68,7 +68,7 @@ function lobby(joined) {
     h('div', { class: 'lobby-left' },
       h('p', { class: 'eyebrow' }, '2027 丁未년 · 팀 대항전'),
       h('h1', { class: 'title huge' }, '양보살 퀴즈'),
-      h('p', { class: 'lead' }, 'QR을 찍고 이름과 생년월일로 입장하세요. 팀마다 대표 한 명만 들어올 수 있어요.'),
+      h('p', { class: 'lead' }, 'QR을 찍고 회사 Google 계정으로 입장하세요. 팀마다 대표 한 명만 들어올 수 있어요.'),
       h('p', { class: 'url' }, playUrl),
       h('p', { class: 'joined' }, h('strong', {}, joined.length), ` / ${rosterCount}명 입장 · `,
         h('strong', {}, new Set(joined.map((p) => p.team)).size), ` / ${Object.keys(teams).length}팀`),

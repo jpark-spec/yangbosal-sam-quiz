@@ -6,7 +6,7 @@
   <title>진행자 · 양보살 퀴즈 서바이벌</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="host">
   <div id="login" class="overlay" hidden>
@@ -23,9 +23,11 @@
     <span id="phase" class="pill"></span>
     <span id="stats" class="stats"></span>
     <span class="spacer"></span>
+    <button id="checkRoster" class="ghost">명단 점검</button>
     <a id="screenLink" class="btn ghost" target="_blank">큰 화면 열기</a>
     <a id="playLink" class="btn ghost" target="_blank">참가자 화면</a>
   </header>
+  <p id="warn" class="warnbar" hidden></p>
   <div class="hostgrid">
     <section class="panel">
       <h2>채점 기록</h2>
@@ -50,6 +52,6 @@
     <button id="resetKeep" class="ghost">판 초기화 (접속 유지)</button>
     <button id="resetAll" class="danger">전체 초기화 (접속도 해제)</button>
   </footer>
-  <script type="module" src="host.js"></script>
+  <script type="module" src="host.js?v=3"></script>
 </body>
 </html>
