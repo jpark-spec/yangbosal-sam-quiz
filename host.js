@@ -1,12 +1,12 @@
 // 진행자 화면
 // 흐름: 유형 고르기 → 폰에 미리 보내기(준비) → 답 받기 시작 → 시간 끝나면 자동 마감 → 정답 찍기 → 정답자 기록
 //       → (원할 때) 중간 순위 / 최종 순위 발표
-import * as D from './db.js?v=6';
-import { markCorrect, teamScores, teamRanking, scoringTeams, isManual, MANUAL_POINTS } from './scoring.js?v=6';
-import { EL_COLOR } from './roster.js?v=6';
+import * as D from './db.js?v=7';
+import { markCorrect, teamScores, teamRanking, scoringTeams, isManual, MANUAL_POINTS } from './scoring.js?v=7';
+import { EL_COLOR, sortTeamIds } from './roster.js?v=7';
 import {
   h, fmtAns, sortByName, MARKS, qTitle, TYPE_NAME, PLAN, DEFAULT_SECONDS,
-} from './ui.js?v=6';
+} from './ui.js?v=7';
 
 const $ = (s) => document.querySelector(s);
 let uid = null;
@@ -432,7 +432,7 @@ function renderPlayers() {
   const r = game?.qKey ? results[game.qKey] : null;
   const showToggle = game?.phase === 'revealed' && r;
   const hitTeams = r ? scoringTeams(players, r) : {};
-  const order = Object.keys(teams).sort((x, y) => (teams[x].order || 0) - (teams[y].order || 0));
+  const order = sortTeamIds(teams);
   const inTeams = order.filter((t) => Object.values(players).some((p) => p.team === t && p.uid)).length;
   $('#filters').replaceChildren(h('span', { class: 'muted small' }, `대표 접속 ${inTeams}/${order.length}팀`));
   $('#players').replaceChildren(...order.map((t) => {

@@ -1,6 +1,6 @@
 // 리허설 모드: 서버 없이 한 브라우저의 여러 탭끼리 데이터를 주고받습니다.
 // 진행자 비밀번호는 1234 입니다.
-import { DEMO_ROSTER, DEMO_TEAMS, emailOk } from './roster.js?v=6';
+import { DEMO_ROSTER, DEMO_TEAMS, emailOk } from './roster.js?v=7';
 
 const KEY = 'ybs-mock-db';
 const channel = new BroadcastChannel('ybs-mock');

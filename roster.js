@@ -53,3 +53,11 @@ export const DEMO_ROSTER = [
 export const EL_COLOR = {
   wood: ['#2f6db5', '#fff'], fire: ['#c8372d', '#fff'], earth: ['#e0a92e', '#2a1d05'], metal: ['#ece4d6', '#1d1512'], water: ['#1e3354', '#dbe6ff'],
 };
+
+// 화면에 팀을 보여 주는 순서 (Firebase 데이터는 그대로 두고 표시만 이 순서로)
+export const TEAM_DISPLAY_ORDER = ['바다', '단비', '풀꽃', '나무', '보석', '강철', '석탑', '평야', '화산', '계곡', '촛불', '태양'];
+export function teamRank(t) {
+  const i = TEAM_DISPLAY_ORDER.indexOf(t?.name);
+  return i >= 0 ? i : 100 + (t?.order || 0);
+}
+export const sortTeamIds = (teams) => Object.keys(teams || {}).sort((a, b) => teamRank(teams[a]) - teamRank(teams[b]));

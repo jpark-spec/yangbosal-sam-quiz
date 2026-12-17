@@ -1,12 +1,12 @@
 // 데이터 연결 계층. 주소 끝에 ?mock=1 을 붙이면 이 컴퓨터 안에서만 도는 리허설 모드가 됩니다.
 export const MOCK = new URLSearchParams(location.search).has('mock');
-export const APP_VERSION = 'v3.3';
+export const APP_VERSION = 'v3.4';
 export const DATA_VERSION = 'v3-google'; // firebase-import.json 의 meta/version 과 같아야 해요
 
 let impl = null;
 
 export async function connect(opts) {
-  impl = MOCK ? await import( './mock.js?v=6') : await import( './firebase-impl.js?v=6');
+  impl = MOCK ? await import( './mock.js?v=7') : await import( './firebase-impl.js?v=7');
   return impl.connect(opts);
 }
 

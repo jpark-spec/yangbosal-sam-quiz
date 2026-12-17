@@ -1,11 +1,11 @@
 // 행사장 큰 화면: QR 대기, 준비·제출 현황, 정답 분포, 순위
-import * as D from './db.js?v=6';
-import { PLAY_URL } from './config.js?v=6';
-import { EL_COLOR } from './roster.js?v=6';
-import { scoringTeams } from './scoring.js?v=6';
+import * as D from './db.js?v=7';
+import { PLAY_URL } from './config.js?v=7';
+import { EL_COLOR, sortTeamIds } from './roster.js?v=7';
+import { scoringTeams } from './scoring.js?v=7';
 import {
   h, MARKS, qTitle, typeGuide, sortByName, fmtAns,
-} from './ui.js?v=6';
+} from './ui.js?v=7';
 
 const app = document.getElementById('app');
 const foot = document.getElementById('foot');
@@ -52,7 +52,7 @@ function teamChip(tid, on = true) {
   return h('span', { class: `chip team${on ? '' : ' off'}`, style: on ? `background:${bg};color:${fg};border-color:${bg}` : '' }, `${t.stem || ''} ${t.name || tid}`);
 }
 
-const teamOrder = () => Object.keys(teams).sort((a, b) => (teams[a].order || 0) - (teams[b].order || 0));
+const teamOrder = () => sortTeamIds(teams);
 
 function lobby(joined) {
   const qr = h('div', { class: 'qr' });

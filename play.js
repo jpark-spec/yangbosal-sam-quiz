@@ -1,8 +1,8 @@
 // 참가자 폰 화면
-import * as D from './db.js?v=6';
-import { emailOk, matchName, normName, ALLOWED_DOMAINS, EL_COLOR } from './roster.js?v=6';
-import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js?v=6';
-import { teamScores, scoringTeams, teamPoints } from './scoring.js?v=6';
+import * as D from './db.js?v=7';
+import { emailOk, matchName, normName, ALLOWED_DOMAINS, EL_COLOR } from './roster.js?v=7';
+import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js?v=7';
+import { teamScores, scoringTeams, teamPoints } from './scoring.js?v=7';
 
 const app = document.getElementById('app');
 let uid = null;

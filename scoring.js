@@ -1,3 +1,4 @@
+import { teamRank } from './roster.js?v=7';
 // 채점과 팀 순위
 //
 // - 참가자는 각자 답을 냅니다. 팀원 중 한 명이라도 맞히면 그 문제의 배점(기본 1점)이 팀에 들어가요.
@@ -80,7 +81,7 @@ export function teamRanking(players, results, answers, teams) {
       if (ts.length) time += Math.max(0, Math.min(...ts));
     }
     return {
-      id: tid, name: t.name, stem: t.stem, el: t.el, order: t.order || 0,
+      id: tid, name: t.name, stem: t.stem, el: t.el, order: teamRank(t),
       score: sc[tid] || 0, joined, size: ms.length, diff: numQs ? diff : 0, time,
     };
   }).filter((r) => r.joined > 0);
