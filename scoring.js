@@ -3,6 +3,8 @@
 // - 참가자는 각자 답을 냅니다. 팀원 중 한 명이라도 맞히면 그 문제의 배점(기본 1점)이 팀에 들어가요.
 //   같은 팀에서 여러 명이 맞혀도 한 문제에 한 번만 들어갑니다.
 // - 주관식(숫자)은 진행자가 찍은 숫자와 똑같아야 정답이에요. 진행자가 한 사람씩 정답을 인정·취소할 수 있어요.
+// - 진행자가 직접 '정답 인정'한 답은 배점과 상관없이 무조건 1점이에요. (correct[pid] === 'manual')
+//   같은 팀에 자동 정답자가 있으면 원래 배점이 들어가요.
 // - 팀 순위: 점수 높은 순
 //   → 동점이면 주관식에서 팀원 중 가장 가까운 답의 차이가 작은 팀
 //   → 그래도 같으면 맞힌 문제마다 팀에서 가장 먼저 맞힌 사람의 시간이 짧은 팀
@@ -33,11 +35,26 @@ export function scoringTeams(players, result) {
   return out;
 }
 
+export const MANUAL_POINTS = 1;
+export const isManual = (result, pid) => result?.correct?.[pid] === 'manual';
+
+// 이 문제에서 팀마다 얻은 점수 { tid: 점수 }
+export function teamPoints(players, result) {
+  const out = {};
+  for (const [pid, how] of Object.entries(result?.correct || {})) {
+    const t = players?.[pid]?.team;
+    if (!t || !how) continue;
+    const pts = how === 'manual' ? MANUAL_POINTS : (Number(result.points) || 1);
+    out[t] = Math.max(out[t] || 0, pts);
+  }
+  return out;
+}
+
 export function teamScores(players, results, teams) {
   const s = {};
   for (const t of Object.keys(teams || {})) s[t] = 0;
   for (const r of Object.values(results || {})) {
-    for (const t of Object.keys(scoringTeams(players, r))) if (t in s) s[t] += Number(r.points) || 1;
+    for (const [t, pts] of Object.entries(teamPoints(players, r))) if (t in s) s[t] += pts;
   }
   return s;
 }

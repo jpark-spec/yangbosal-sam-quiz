@@ -1,8 +1,8 @@
 // 참가자 폰 화면
-import * as D from './db.js?v=3';
-import { emailOk, matchName, normName, ALLOWED_DOMAINS, EL_COLOR } from './roster.js?v=3';
-import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js?v=3';
-import { teamScores, scoringTeams } from './scoring.js?v=3';
+import * as D from './db.js?v=6';
+import { emailOk, matchName, normName, ALLOWED_DOMAINS, EL_COLOR } from './roster.js?v=6';
+import { h, fmtAns, qTitle, typeGuide, MARKS } from './ui.js?v=6';
+import { teamScores, scoringTeams, teamPoints } from './scoring.js?v=6';
 
 const app = document.getElementById('app');
 let uid = null;
@@ -65,7 +65,7 @@ async function afterAuth() {
     const p = await D.read(`players/${me}`).catch(() => null);
     if (!p || p.uid !== uid) me = null; // 예전 기록이면 버림
   }
-  if (!me && roster) cand = matchName(acct.name, roster);
+  if (!me && roster) cand = matchName(acct.name, roster, acct.email);
 }
 
 function startListening() {
@@ -85,7 +85,7 @@ function startListening() {
   });
   D.listen('results', (v) => { results = v || {}; render(); });
   D.listen('teams', (v) => { teams = v || {}; lastKey = null; render(); });
-  D.listen('roster', (v) => { roster = v; if (!me && acct && !cand) cand = matchName(acct.name, roster); lastKey = null; render(); });
+  D.listen('roster', (v) => { roster = v; if (!me && acct && !cand) cand = matchName(acct.name, roster, acct.email); lastKey = null; render(); });
   setInterval(tick, 400);
 }
 
@@ -251,12 +251,16 @@ async function doClaim(pid) {
     if (!p) { msg = '아직 방이 열리지 않았어요. 잠시 후 다시 눌러 주세요.'; return; }
     if (p.uid && p.uid !== uid) { msg = `${p.name}님은 이미 다른 기기에서 들어와 있어요. 진행자에게 말씀해 주세요.`; return; }
     const tid = roster[pid]?.team || p.team;
-    const rep = tid ? await D.read(`teamClaims/${tid}`).catch(() => null) : null;
+    let rep = tid ? await D.read(`teamClaims/${tid}`).catch(() => null) : null;
     if (rep && rep !== uid) {
-      const repName = Object.values(players).find((x) => x.uid === rep)?.name;
-      const tname = teams[tid]?.name || '이';
-      msg = `${tname} 팀은 이미 ${repName ? `${repName}님이` : '다른 팀원이'} 대표로 들어왔어요. 한 팀에 한 명만 들어올 수 있어요.`;
-      return;
+      // 대표 자리를 잡은 기기가 정말 이 팀 사람으로 들어와 있는지 확인. 아니면 빈자리로 보고 넘겨받아요.
+      const holder = Object.entries(players).find(([, x]) => x.uid === rep);
+      if (holder && holder[1].team === tid) {
+        const tname = teams[tid]?.name || tid;
+        msg = `${tname} 팀은 이미 ${holder[1].name}님이 대표로 들어왔어요. 한 팀에 한 명만 들어올 수 있어요.`;
+        return;
+      }
+      rep = null;
     }
     if (p.uid !== uid) {
       const u = { [`claims/${uid}`]: pid, [`players/${pid}/uid`]: uid, [`players/${pid}/email`]: acct.email };
@@ -382,7 +386,7 @@ function resultView(q, res) {
   const hit = t && scoringTeams(players, res)[t];
   const mates = Object.keys(res.correct || {}).filter((pid) => players[pid]?.team === t).map((pid) => players[pid].name);
   if (hit) {
-    wrap.append(h('div', { class: 'verdict ok' }, `우리 팀 득점! +${res.points || 1}점`));
+    wrap.append(h('div', { class: 'verdict ok' }, `우리 팀 득점! +${teamPoints(players, res)[t] || 1}점`));
     wrap.append(h('p', { class: 'muted center' }, `맞힌 사람: ${mates.join(', ')}`));
   } else {
     wrap.append(h('div', { class: 'verdict out' }, '우리 팀은 이번 문제 0점'));

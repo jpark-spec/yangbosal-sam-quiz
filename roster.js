@@ -13,8 +13,14 @@ export const normName = (s) => String(s || '').replace(/\s+/g, '');
 
 // Google 계정 이름으로 명단에서 사람을 찾습니다.
 // '박상진', '박상진 (Jin)', 'Jin 박상진', '박상진/BX' 같은 표기도 찾아요. 하나로 정해지지 않으면 null.
-export function matchName(displayName, roster) {
+export function matchName(displayName, roster, email) {
   const ids = Object.keys(roster || {});
+  // 명단에 메일이 등록된 사람은 메일로 먼저 찾아요. (roster/p00/emails)
+  const em = String(email || '').toLowerCase();
+  if (em) {
+    const byMail = ids.filter((id) => Object.values(roster[id].emails || {}).some((x) => String(x).toLowerCase() === em));
+    if (byMail.length === 1) return byMail[0];
+  }
   const raw = String(displayName || '');
   const full = normName(raw);
   if (!full) return null;

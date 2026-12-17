@@ -1,6 +1,6 @@
 // 리허설 모드: 서버 없이 한 브라우저의 여러 탭끼리 데이터를 주고받습니다.
 // 진행자 비밀번호는 1234 입니다.
-import { DEMO_ROSTER, DEMO_TEAMS, emailOk } from './roster.js?v=3';
+import { DEMO_ROSTER, DEMO_TEAMS, emailOk } from './roster.js?v=6';
 
 const KEY = 'ybs-mock-db';
 const channel = new BroadcastChannel('ybs-mock');
@@ -116,8 +116,10 @@ export async function write(updates) {
       if (updates[`claims/${myUid}`] !== pid) throw new Error('PERMISSION_DENIED');
       const tid = at(tree, `roster/${pid}/team`);
       const seat = at(tree, `teamClaims/${tid}`);
-      if (seat && seat !== myUid) throw new Error('PERMISSION_DENIED');
-      if (!seat && updates[`teamClaims/${tid}`] !== myUid) throw new Error('PERMISSION_DENIED');
+      const sp = seat ? at(tree, `claims/${seat}`) : null;
+      const live = !!sp && at(tree, `players/${sp}/uid`) === seat && at(tree, `roster/${sp}/team`) === tid;
+      if (seat && seat !== myUid && live) throw new Error('PERMISSION_DENIED');
+      if (seat !== myUid && updates[`teamClaims/${tid}`] !== myUid) throw new Error('PERMISSION_DENIED');
     }
     if (v !== null && /^answers\/[^/]+\/[^/]+$/.test(p)) {
       const [, q, pid] = parts(p);

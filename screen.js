@@ -1,11 +1,11 @@
 // 행사장 큰 화면: QR 대기, 준비·제출 현황, 정답 분포, 순위
-import * as D from './db.js?v=3';
-import { PLAY_URL } from './config.js?v=3';
-import { EL_COLOR } from './roster.js?v=3';
-import { scoringTeams } from './scoring.js?v=3';
+import * as D from './db.js?v=6';
+import { PLAY_URL } from './config.js?v=6';
+import { EL_COLOR } from './roster.js?v=6';
+import { scoringTeams } from './scoring.js?v=6';
 import {
   h, MARKS, qTitle, typeGuide, sortByName, fmtAns,
-} from './ui.js?v=3';
+} from './ui.js?v=6';
 
 const app = document.getElementById('app');
 const foot = document.getElementById('foot');

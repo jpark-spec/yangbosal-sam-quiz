@@ -1,12 +1,12 @@
 // 진행자 화면
 // 흐름: 유형 고르기 → 폰에 미리 보내기(준비) → 답 받기 시작 → 시간 끝나면 자동 마감 → 정답 찍기 → 정답자 기록
 //       → (원할 때) 중간 순위 / 최종 순위 발표
-import * as D from './db.js?v=3';
-import { markCorrect, teamScores, teamRanking, scoringTeams } from './scoring.js?v=3';
-import { EL_COLOR } from './roster.js?v=3';
+import * as D from './db.js?v=6';
+import { markCorrect, teamScores, teamRanking, scoringTeams, isManual, MANUAL_POINTS } from './scoring.js?v=6';
+import { EL_COLOR } from './roster.js?v=6';
 import {
   h, fmtAns, sortByName, MARKS, qTitle, TYPE_NAME, PLAN, DEFAULT_SECONDS,
-} from './ui.js?v=3';
+} from './ui.js?v=6';
 
 const $ = (s) => document.querySelector(s);
 let uid = null;
@@ -72,9 +72,9 @@ function start() {
   $('#toLobby').onclick = () => act(() => D.write({ 'game/phase': 'lobby' }));
   $('#checkRoster').onclick = checkRoster;
   D.read('meta/version').then((v) => {
-    if (v !== D.APP_VERSION) {
+    if (v !== D.DATA_VERSION) {
       $('#warn').hidden = false;
-      $('#warn').textContent = `Firebase 명단 데이터(${v || '버전 없음'})가 지금 앱(${D.APP_VERSION})과 맞지 않아요. 새 firebase-import.json을 가져온 뒤 '전체 초기화'를 눌러 주세요.`;
+      $('#warn').textContent = `Firebase 명단 데이터(${v || '버전 없음'})가 지금 앱(${D.DATA_VERSION})과 맞지 않아요. 새 firebase-import.json을 가져온 뒤 '전체 초기화'를 눌러 주세요.`;
     }
   }).catch(() => {});
 }
@@ -87,8 +87,8 @@ async function checkRoster() {
   ]);
   const out = [];
   const bad = [];
-  out.push(`앱 버전 ${D.APP_VERSION} / 데이터 버전 ${ver || '없음'}${ver === D.APP_VERSION ? ' ✓' : ' ✗'}`);
-  if (ver !== D.APP_VERSION) bad.push('데이터 버전이 달라요 → 새 firebase-import.json 가져오기');
+  out.push(`앱 ${D.APP_VERSION} · 데이터 버전 ${ver || '없음'}${ver === D.DATA_VERSION ? ' ✓' : ' ✗'}`);
+  if (ver !== D.DATA_VERSION) bad.push('데이터 버전이 달라요 → 새 firebase-import.json 가져오기');
   const r = src || {};
   const t = tm || {};
   out.push(`명단 ${Object.keys(r).length}명 · 팀 ${Object.keys(t).length}개 · 방에 등록된 사람 ${Object.keys(players).length}명`);
@@ -106,7 +106,7 @@ async function checkRoster() {
   for (const [id, p] of Object.entries(players)) if (!r[id]) bad.push(`방에만 있는 사람: ${p.name}(${id}) → 전체 초기화 필요`);
   for (const [tid, u] of Object.entries(tc || {})) {
     const rep = Object.values(players).find((p) => p.uid === u);
-    if (!rep) bad.push(`${t[tid]?.name || tid} 팀 대표 자리가 주인 없이 잡혀 있어요 → 해당 팀 '기기 해제' 또는 전체 초기화`);
+    if (!rep) bad.push(`${t[tid]?.name || tid} 팀 대표 자리가 주인 없이 잡혀 있어요 (그 팀 사람이 입장하면 자동으로 넘겨받아요)`);
     else if (rep.team !== tid) bad.push(`${t[tid]?.name || tid} 팀 대표 자리를 다른 팀 ${rep.name}님이 잡고 있어요`);
   }
   out.push('');
@@ -217,7 +217,7 @@ function toggleCorrect(id) {
   const r = results[game?.qKey];
   if (!r) return;
   const on = !!r.correct?.[id];
-  act(() => D.write({ [`results/${game.qKey}/correct/${id}`]: on ? null : true }));
+  act(() => D.write({ [`results/${game.qKey}/correct/${id}`]: on ? null : 'manual' })); // 직접 인정은 무조건 1점
 }
 
 function showBoard(final) {
@@ -272,7 +272,7 @@ function render() {
   $('#phase').textContent = game?.q && game.phase !== 'lobby' && game.phase !== 'ranking' ? `Q${game.q} · ${phaseText}` : phaseText;
   $('#phase').className = `pill ${game?.phase || ''}`;
   const teamsIn = new Set(Object.values(players).filter((p) => p.uid).map((p) => p.team)).size;
-  $('#stats').textContent = `접속 ${joined}/${Object.keys(roster).length}명 · 참가 팀 ${teamsIn}/${Object.keys(teams).length} · 채점한 문제 ${Object.keys(results).length}개`;
+  $('#stats').textContent = `대표 접속 ${teamsIn}/${Object.keys(teams).length}팀 · 채점한 문제 ${Object.keys(results).length}개`;
   renderLog();
   renderCurrent(joined);
   renderPlayers();
@@ -324,7 +324,7 @@ function renderCurrent(joined) {
   } else if (q && ph === 'open') {
     box.append(
       h('p', { class: 'round' }, qTitle(q)),
-      h('div', { class: 'bigcount' }, h('strong', {}, `${nAns}`), ` / ${joined}명 제출`),
+      h('div', { class: 'bigcount' }, h('strong', {}, `${nAns}`), ` / ${joined}팀 제출`),
       h('div', { class: 'timer', id: 'htimer' }),
       h('button', { class: 'primary big', onclick: () => act(closeQ) }, '마감하기'),
       h('p', { class: 'muted' }, '마감하면 정답을 찍는 칸이 나와요.'),
@@ -332,7 +332,7 @@ function renderCurrent(joined) {
   } else if (q && ph === 'closed') {
     box.append(
       h('p', { class: 'round' }, qTitle(q)),
-      h('div', { class: 'bigcount' }, h('strong', {}, `${nAns}`), ` / ${joined}명 제출`),
+      h('div', { class: 'bigcount' }, h('strong', {}, `${nAns}`), ` / ${joined}팀 제출`),
       keyPicker(q),
     );
   } else if (q && ph === 'revealed') {
@@ -343,7 +343,7 @@ function renderCurrent(joined) {
       h('p', { class: 'hostans' }, `정답: ${fmtAns(q, r.key)}`),
       h('p', {}, `득점 팀 ${Object.keys(scoringTeams(players, r)).length}팀 · 정답자 ${n}명 / 제출 ${r.answered ?? nAns}명`),
       h('div', { class: 'chips' }, ...Object.keys(scoringTeams(players, r)).sort().map((t) => teamChip(t))),
-      h('p', { class: 'muted' }, '오른쪽 참가자 목록에서 한 사람씩 정답을 인정하거나 취소할 수 있어요.'),
+      h('p', { class: 'muted' }, '오른쪽 팀 대표 목록에서 정답을 인정하거나 취소할 수 있어요. 직접 인정한 정답은 무조건 1점이에요.'),
     );
     if (rekey) box.append(keyPicker(q));
     else box.append(h('button', { class: 'ghost', onclick: () => { rekey = true; render(); } }, '정답 다시 고르기'));
@@ -357,7 +357,7 @@ function renderCurrent(joined) {
       box.append(h('p', { class: 'muted' }, '동점이면 주관식에서 팀원 중 가장 가까운 답의 차이가 작은 팀, 그다음 맞힌 문제를 팀에서 가장 빨리 낸 시간이 짧은 팀이 앞서요.'));
     }
   } else {
-    box.append(h('p', {}, `QR 대기 중이에요. 지금 ${joined}명이 들어왔어요.`));
+    box.append(h('p', {}, `QR 대기 중이에요. 지금 ${joined}팀 대표가 들어왔어요.`));
   }
 
   if (ph !== 'ready' && ph !== 'open' && ph !== 'closed') box.append(sendForm());
@@ -425,39 +425,40 @@ function teamChip(tid) {
   return h('span', { class: 'chip team', style: `background:${bg};color:${fg};border-color:${bg}` }, `${t.stem || ''} ${t.name || tid}`);
 }
 
+// 팀마다 한 줄: 대표 접속 여부, 이번 문제 답, 정답 인정, 기기 해제, 팀 점수
 function renderPlayers() {
   const q = game?.question;
   const ts = teamScores(players, results, teams);
   const r = game?.qKey ? results[game.qKey] : null;
   const showToggle = game?.phase === 'revealed' && r;
   const hitTeams = r ? scoringTeams(players, r) : {};
-  const byTeam = {};
-  for (const [id, p] of Object.entries(players)) (byTeam[p.team || '-'] ||= []).push({ id, ...p });
-  const order = Object.keys(teams).sort((a, b) => (teams[a].order || 0) - (teams[b].order || 0));
-  if (byTeam['-']) order.push('-');
-  $('#filters').replaceChildren(h('span', { class: 'muted small' }, `접속 ${Object.values(players).filter((p) => p.uid).length}명`));
-  $('#players').replaceChildren(...order.filter((t) => byTeam[t]).map((t) => {
-    const ms = byTeam[t].sort(sortByName);
-    const rep = ms.find((p) => p.uid);
-    return h('div', { class: `tgroup${showToggle && hitTeams[t] ? ' hit' : ''}` },
-      h('div', { class: 'thead' }, t === '-' ? h('span', {}, '팀 없음') : teamChip(t),
-        h('span', { class: 'muted small' }, rep ? `대표 ${rep.name}` : '아직 아무도 안 들어옴'),
-        h('span', { class: 'spacer' }),
-        h('strong', { class: 'tscore' }, `${ts[t] || 0}점`)),
-      ...ms.map((p) => {
-        const a = live[p.id];
-        const right = !!r?.correct?.[p.id];
-        return h('div', { class: `prow${p.uid ? '' : ' absent'}` },
-          h('span', { class: `dot${p.uid ? ' on' : ''}`, title: p.uid ? '접속 중' : '미접속' }),
-          h('span', { class: 'pname' }, p.name),
-          h('span', { class: 'pmail', title: p.email || '' }, p.email ? p.email.split('@')[0] : ''),
-          h('span', { class: `pans${showToggle ? (right ? ' right' : ' wrong') : ''}` }, q && a ? fmtAns(q, a.v) : ''),
-          showToggle && (p.uid || a)
-            ? h('button', { class: `tiny${right ? '' : ' ghost'}`, onclick: () => toggleCorrect(p.id) }, right ? '정답 취소' : '정답 인정')
-            : h('span', {}),
-          p.uid ? h('button', { class: 'tiny ghost', onclick: () => release(p.id) }, '기기 해제') : h('span', {}),
-        );
-      }));
+  const order = Object.keys(teams).sort((x, y) => (teams[x].order || 0) - (teams[y].order || 0));
+  const inTeams = order.filter((t) => Object.values(players).some((p) => p.team === t && p.uid)).length;
+  $('#filters').replaceChildren(h('span', { class: 'muted small' }, `대표 접속 ${inTeams}/${order.length}팀`));
+  $('#players').replaceChildren(...order.map((t) => {
+    const ms = Object.entries(players).filter(([, p]) => p.team === t).map(([id, p]) => ({ id, ...p }));
+    const rep = ms.find((p) => p.uid) || null;
+    // 이번 문제에 답한 팀원 (보통 대표 한 명). 대표가 바뀌었으면 예전 대표의 답도 보여요.
+    const answered = ms.filter((p) => live[p.id]);
+    const who = answered[0] || rep;
+    const a = who ? live[who.id] : null;
+    const right = !!(who && r?.correct?.[who.id]);
+    const sub = rep
+      ? h('span', { class: 'tsub' }, h('b', {}, rep.name), rep.email ? h('small', { class: 'muted' }, ` ${rep.email.split('@')[0]}`) : null)
+      : h('span', { class: 'tsub muted' }, '미접속');
+    return h('div', { class: `trow${rep ? '' : ' absent'}${showToggle && hitTeams[t] ? ' hit' : ''}` },
+      h('span', { class: `dot${rep ? ' on' : ''}`, title: rep ? '대표 접속 중' : '아직 아무도 안 들어옴' }),
+      teamChip(t),
+      sub,
+      h('span', { class: `pans${showToggle && a ? (right ? ' right' : ' wrong') : ''}` },
+        q && a ? `${fmtAns(q, a.v)}${answered.length > 1 ? ` 외 ${answered.length - 1}` : ''}` : (q && rep && game?.phase === 'open' ? '…' : '')),
+      showToggle && who && (a || right)
+        ? h('button', { class: `tiny${right ? '' : ' ghost'}`, onclick: () => toggleCorrect(who.id), title: `직접 인정하면 배점과 상관없이 ${MANUAL_POINTS}점` },
+          right ? (isManual(r, who.id) ? `인정 취소 (${MANUAL_POINTS}점)` : '정답 취소') : `정답 인정 (+${MANUAL_POINTS}점)`)
+        : h('span', {}),
+      rep ? h('button', { class: 'tiny ghost', onclick: () => release(rep.id) }, '기기 해제') : h('span', {}),
+      h('strong', { class: 'tscore' }, `${ts[t] || 0}점`),
+    );
   }));
 }
 
